@@ -1,0 +1,351 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Scanner;
+
+/**
+ * PS No. 32 - Student Ranking System
+ *
+ * Console application to:
+ *   1. Add a student with marks
+ *   2. Display the rank list (descending by marks)
+ *   3. Search a student by roll number or name
+ *   4. Show the topper
+ *   5. Exit (data is saved to students.txt)
+ *
+ * Concepts: Array, Sorting, Searching, Methods, File Handling.
+ * Sorting and searching are implemented manually (no built-in sort/search).
+ *
+ * Compile : javac StudentRankingSystem.java
+ * Run     : java StudentRankingSystem
+ */
+public class StudentRankingSystem {
+
+    static final String FILE_NAME = "students.txt";
+    static final int MAX_STUDENTS = 100;
+    static final int FIRST_ROLL_NUMBER = 101;
+
+    /** Each student record is stored as an object. */
+    static class Student {
+        String roll;
+        String name;
+        int marks;
+        int rank;
+
+        Student(String roll, String name, int marks) {
+            this.roll = roll;
+            this.name = name;
+            this.marks = marks;
+        }
+
+        @Override
+        public String toString() {
+            return roll + " | " + name + " | " + marks;
+        }
+    }
+
+    static Student[] students = new Student[MAX_STUDENTS];
+    static int count = 0;                       // number of records stored
+    static int nextRollNumber = FIRST_ROLL_NUMBER;
+    static Scanner scanner = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        loadFromFile();
+
+        boolean running = true;
+        while (running) {
+            printMenu();
+            String choice = readLine("Enter your choice: ");
+            switch (choice) {
+                case "1":
+                    addStudent();
+                    break;
+                case "2":
+                    displayRankList();
+                    break;
+                case "3":
+                    searchStudent();
+                    break;
+                case "4":
+                    showTopper();
+                    break;
+                case "5":
+                    saveToFile();
+                    System.out.println("Data saved to " + FILE_NAME + ". Goodbye!");
+                    running = false;
+                    break;
+                default:
+                    System.out.println("Invalid choice. Please select 1-5.");
+            }
+            System.out.println();
+        }
+        scanner.close();
+    }
+
+    // ------------------------------------------------------------------
+    // Menu and input helpers
+    // ------------------------------------------------------------------
+
+    static void printMenu() {
+        System.out.println("========== STUDENT RANKING SYSTEM ==========");
+        System.out.println("1. Add Student");
+        System.out.println("2. Display Rank List");
+        System.out.println("3. Search (by Roll or Name)");
+        System.out.println("4. Show Topper");
+        System.out.println("5. Exit");
+        System.out.println("============================================");
+    }
+
+    static String readLine(String prompt) {
+        System.out.print(prompt);
+        return scanner.nextLine().trim();
+    }
+
+    // ------------------------------------------------------------------
+    // Feature 1: Add student
+    // ------------------------------------------------------------------
+
+    static void addStudent() {
+        if (count >= MAX_STUDENTS) {
+            System.out.println("Student list is full. Cannot add more students.");
+            return;
+        }
+
+        String name = readLine("Name: ");
+        if (name.isEmpty()) {
+            System.out.println("Name cannot be empty.");
+            return;
+        }
+
+        String marksInput = readLine("Marks: ");
+        int marks;
+        try {
+            marks = Integer.parseInt(marksInput);
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid marks. Marks must be between 0 and 100.");
+            return;
+        }
+        if (!isValidMarks(marks)) {
+            System.out.println("Invalid marks. Marks must be between 0 and 100.");
+            return;
+        }
+
+        String roll = "R" + nextRollNumber;
+        nextRollNumber++;
+
+        Student student = new Student(roll, name, marks);
+        students[count] = student;
+        count++;
+
+        updateRanks();
+        System.out.println("Student added. Roll: " + student);
+    }
+
+    static boolean isValidMarks(int marks) {
+        return marks >= 0 && marks <= 100;
+    }
+
+    // ------------------------------------------------------------------
+    // Sorting (manual) and ranking
+    // ------------------------------------------------------------------
+
+    /**
+     * Returns a copy of the records sorted in descending order of marks.
+     * Uses insertion sort, which is stable: students with equal marks keep
+     * their entry order. The original array is left unchanged.
+     */
+    static Student[] getSortedByMarks() {
+        Student[] sorted = new Student[count];
+        for (int i = 0; i < count; i++) {
+            sorted[i] = students[i];
+        }
+
+        for (int i = 1; i < count; i++) {
+            Student key = sorted[i];
+            int j = i - 1;
+            while (j >= 0 && sorted[j].marks < key.marks) {
+                sorted[j + 1] = sorted[j];
+                j--;
+            }
+            sorted[j + 1] = key;
+        }
+        return sorted;
+    }
+
+    /**
+     * Assigns ranks in descending order of marks. Students with equal marks
+     * share the same rank (e.g. 1, 2, 2, 4).
+     */
+    static void updateRanks() {
+        Student[] sorted = getSortedByMarks();
+        for (int i = 0; i < count; i++) {
+            if (i > 0 && sorted[i].marks == sorted[i - 1].marks) {
+                sorted[i].rank = sorted[i - 1].rank;
+            } else {
+                sorted[i].rank = i + 1;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Feature 2: Display rank list
+    // ------------------------------------------------------------------
+
+    static void displayRankList() {
+        if (count == 0) {
+            System.out.println("No students added yet.");
+            return;
+        }
+        Student[] sorted = getSortedByMarks();
+        for (int i = 0; i < count; i++) {
+            System.out.println("Rank " + sorted[i].rank + ": " + sorted[i]);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Feature 3: Search by roll number or name
+    // ------------------------------------------------------------------
+
+    static void searchStudent() {
+        if (count == 0) {
+            System.out.println("No students added yet.");
+            return;
+        }
+
+        String query = readLine("Enter roll number or name: ");
+        if (query.isEmpty()) {
+            System.out.println("Search text cannot be empty.");
+            return;
+        }
+
+        if (looksLikeRoll(query)) {
+            int index = linearSearchByRoll(query);
+            if (index == -1) {
+                System.out.println("No student found with roll number " + query + ".");
+            } else {
+                printFound(students[index]);
+            }
+        } else {
+            int found = searchByName(query);
+            if (found == 0) {
+                System.out.println("No student found with name containing \"" + query + "\".");
+            }
+        }
+    }
+
+    /** A roll number is 'R' followed by digits, e.g. R101. */
+    static boolean looksLikeRoll(String query) {
+        if (query.length() < 2) {
+            return false;
+        }
+        char first = Character.toUpperCase(query.charAt(0));
+        if (first != 'R') {
+            return false;
+        }
+        for (int i = 1; i < query.length(); i++) {
+            if (!Character.isDigit(query.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Linear search for an exact roll number (case-insensitive). Returns index or -1. */
+    static int linearSearchByRoll(String roll) {
+        for (int i = 0; i < count; i++) {
+            if (students[i].roll.equalsIgnoreCase(roll)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Linear search by name (case-insensitive, partial match). Prints all matches. */
+    static int searchByName(String name) {
+        String target = name.toLowerCase();
+        int found = 0;
+        for (int i = 0; i < count; i++) {
+            if (students[i].name.toLowerCase().contains(target)) {
+                printFound(students[i]);
+                found++;
+            }
+        }
+        return found;
+    }
+
+    static void printFound(Student student) {
+        System.out.println("Found: " + student + " | Rank: " + student.rank);
+    }
+
+    // ------------------------------------------------------------------
+    // Feature 4: Show topper
+    // ------------------------------------------------------------------
+
+    static void showTopper() {
+        if (count == 0) {
+            System.out.println("No students added yet.");
+            return;
+        }
+        Student[] sorted = getSortedByMarks();
+        for (int i = 0; i < count && sorted[i].rank == 1; i++) {
+            System.out.println("Topper: " + sorted[i]);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // File handling: students.txt  (format: roll|name|marks per line)
+    // ------------------------------------------------------------------
+
+    static void loadFromFile() {
+        File file = new File(FILE_NAME);
+        if (!file.exists()) {
+            return;
+        }
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+                String[] parts = line.split("\\|");
+                if (parts.length != 3 || count >= MAX_STUDENTS) {
+                    continue;
+                }
+                String roll = parts[0].trim();
+                String name = parts[1].trim();
+                int marks = Integer.parseInt(parts[2].trim());
+                if (!isValidMarks(marks)) {
+                    continue;
+                }
+
+                students[count] = new Student(roll, name, marks);
+                count++;
+
+                int number = Integer.parseInt(roll.substring(1));
+                if (number >= nextRollNumber) {
+                    nextRollNumber = number + 1;
+                }
+            }
+            updateRanks();
+        } catch (IOException | RuntimeException e) {
+            System.out.println("Could not read " + FILE_NAME + ": " + e.getMessage());
+        }
+    }
+
+    static void saveToFile() {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_NAME))) {
+            for (int i = 0; i < count; i++) {
+                Student s = students[i];
+                writer.write(s.roll + "|" + s.name + "|" + s.marks);
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            System.out.println("Could not save to " + FILE_NAME + ": " + e.getMessage());
+        }
+    }
+}
